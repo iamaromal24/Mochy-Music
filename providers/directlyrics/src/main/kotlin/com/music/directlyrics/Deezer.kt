@@ -19,7 +19,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
-import java.util.Base64
+import kotlin.io.encoding.Base64
 
 /** deezer asked directly with an anonymous login, lyrics come word-timed when deezer has that and line-timed otherwise */
 object Deezer {
@@ -96,7 +96,7 @@ object Deezer {
 
     /** when the token stops working, read from its "exp" claim */
     private fun expiryOf(jwt: String): Long? = runCatching {
-        val payload = Base64.getUrlDecoder().decode(jwt.split('.')[1]).decodeToString()
+        val payload = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL).decode(jwt.split('.')[1]).decodeToString()
         LyricsJson.parseToJsonElement(payload).jsonObject.getValue("exp").jsonPrimitive.long * 1000
     }.getOrNull()
 

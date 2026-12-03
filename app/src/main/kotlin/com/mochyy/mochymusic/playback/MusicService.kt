@@ -357,7 +357,8 @@ class MusicService :
     lateinit var widgetManager: MochyWidgetManager
 
     private lateinit var audioManager: AudioManager
-    private var audioFocusRequest: AudioFocusRequest? = null
+    // stored as Any? so Android 7 never resolves AudioFocusRequest on MusicService's fields
+    private var audioFocusRequest: Any? = null
     private var legacyFocusListener: AudioManager.OnAudioFocusChangeListener? = null
     private var lastAudioFocusState = AudioManager.AUDIOFOCUS_NONE
     private var wasPlayingBeforeAudioFocusLoss = false
@@ -1831,18 +1832,7 @@ class MusicService :
 
     private fun setupAudioFocusRequest() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            audioFocusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                .setAudioAttributes(
-                    android.media.AudioAttributes.Builder()
-                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .build()
-                )
-                .setOnAudioFocusChangeListener { focusChange ->
-                    handleAudioFocusChange(focusChange)
-                }
-                .setAcceptsDelayedFocusGain(true)
-                .build()
+            audioFocusRequest = AudioFocusApi26.buildRequest(::handleAudioFocusChange)
         } else {
             @Suppress("DEPRECATION")
             legacyFocusListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
@@ -1929,7 +1919,7 @@ class MusicService :
 
         val result = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val request = audioFocusRequest ?: return false
-            audioManager.requestAudioFocus(request)
+            AudioFocusApi26.request(audioManager, request)
         } else {
             @Suppress("DEPRECATION")
             audioManager.requestAudioFocus(
@@ -1952,12 +1942,34 @@ class MusicService :
         // let go even after a short loss, or the request stays queued and android hands focus back later
         if (!::audioManager.isInitialized) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            audioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+            audioFocusRequest?.let { AudioFocusApi26.abandon(audioManager, it) }
         } else {
             @Suppress("DEPRECATION")
             legacyFocusListener?.let { audioManager.abandonAudioFocus(it) }
         }
         hasAudioFocus = false
+    }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
+    private object AudioFocusApi26 {
+        fun buildRequest(onChange: (Int) -> Unit): AudioFocusRequest =
+            AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                .setOnAudioFocusChangeListener(onChange)
+                .setAcceptsDelayedFocusGain(true)
+                .build()
+
+        fun request(audioManager: AudioManager, request: Any): Int =
+            audioManager.requestAudioFocus(request as AudioFocusRequest)
+
+        fun abandon(audioManager: AudioManager, request: Any) {
+            audioManager.abandonAudioFocusRequest(request as AudioFocusRequest)
+        }
     }
 
     // holding focus while mixing would get us faded out on android 12+ the moment another app starts

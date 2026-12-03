@@ -21,9 +21,9 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
-import java.util.Base64
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.io.encoding.Base64
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
@@ -78,7 +78,7 @@ object AppleMusicCanvasProvider {
                 for (token in tokens) {
                     try {
                         val body = token.split(".")[1]
-                        val decodedBytes = java.util.Base64.getUrlDecoder().decode(body)
+                        val decodedBytes = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL).decode(body)
                         val decoded = String(decodedBytes, Charsets.UTF_8)
                         if (decoded.contains("iss") && decoded.contains("exp")) {
                             val expIndex = decoded.indexOf("\"exp\":")
@@ -529,8 +529,7 @@ object AppleMusicCanvasProvider {
     private fun jwtPayload(token: String): String {
         return runCatching {
             val payload = token.split(".").getOrNull(1) ?: return@runCatching ""
-            val padded = payload + "=".repeat((4 - payload.length % 4) % 4)
-            String(Base64.getUrlDecoder().decode(padded))
+            String(Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL).decode(payload), Charsets.UTF_8)
         }.getOrDefault("")
     }
 

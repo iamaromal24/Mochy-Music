@@ -10,7 +10,7 @@ import io.ktor.http.content.TextContent
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.util.Base64
+import kotlin.io.encoding.Base64
 
 /** qq music asked directly with no account, lyrics are timed per line, qq has word timing too but sends it encrypted so it isn't read here */
 object QQMusic {
@@ -26,7 +26,7 @@ object QQMusic {
                 put("songID", song.id)
             },
         ).body<QQLyricResponse>().req?.data?.lyric.orEmpty()
-        val lrc = Base64.getDecoder().decode(encoded).decodeToString()
+        val lrc = Base64.Default.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL).decode(encoded).decodeToString()
         parseLrc(lrc).withoutCredits().takeIf { it.hasLyrics() }?.toLrc()
             ?: throw IllegalStateException("QQ Music has no lyrics for this song")
     }

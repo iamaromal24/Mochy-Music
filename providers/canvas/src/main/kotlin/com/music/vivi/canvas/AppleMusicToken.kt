@@ -6,6 +6,7 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.io.encoding.Base64
 
 /** the developer token apple's web player signs its catalog calls with, read from music.apple.com once per run because the baked-in one is rotated every few months */
 object AppleMusicToken {
@@ -66,7 +67,7 @@ object AppleMusicToken {
                 .findAll(script).map { it.value }.toList()
             val decoded = candidates.mapNotNull { token ->
                 val payload = runCatching {
-                    String(java.util.Base64.getUrlDecoder().decode(token.split(".")[1]), Charsets.UTF_8)
+                    String(Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL).decode(token.split(".")[1]), Charsets.UTF_8)
                 }.getOrNull() ?: return@mapNotNull null
                 val exp = Regex("\"exp\":(\\d+)").find(payload)?.groupValues?.get(1)?.toLongOrNull()
                     ?: return@mapNotNull null

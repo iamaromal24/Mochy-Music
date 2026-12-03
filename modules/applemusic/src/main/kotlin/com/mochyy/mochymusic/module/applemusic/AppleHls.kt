@@ -1,6 +1,6 @@
 package com.mochyy.mochymusic.module.applemusic
 
-import java.util.Base64
+import kotlin.io.encoding.Base64
 
 /**
  * Apple Music's HLS playlists, as far as Widevine playback needs them.
@@ -44,7 +44,9 @@ internal object AppleHls {
                 (attribute(line, "KEYFORMAT") == WidevineKeyFormat || attribute(line, "URI")?.startsWith("data:") == true)
         } ?: return null
         val uri = attribute(line, "URI") ?: return null
-        val payload = runCatching { Base64.getDecoder().decode(uri.substringAfter(',')) }.getOrNull() ?: return null
+        val payload = runCatching {
+            Base64.Default.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL).decode(uri.substringAfter(','))
+        }.getOrNull() ?: return null
         val keyId = when {
             payload.size == 16 -> payload
             payload.size > 32 -> keyIdOf(payload) // already a box
@@ -69,7 +71,7 @@ internal object AppleHls {
 
     /** the playlist the player opens: absolute URIs, and only the Widevine key, as a whole box */
     fun rewriteLegacy(media: String, base: String, keyUri: String, pssh: ByteArray): String {
-        val psshUri = "data:text/plain;base64," + Base64.getEncoder().encodeToString(pssh)
+        val psshUri = "data:text/plain;base64," + Base64.Default.encode(pssh)
         return media.lines().mapNotNull { line ->
             when {
                 line.startsWith("#EXT-X-KEY") -> {

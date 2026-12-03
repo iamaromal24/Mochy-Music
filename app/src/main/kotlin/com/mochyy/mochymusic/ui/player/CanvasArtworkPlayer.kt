@@ -322,15 +322,20 @@ fun CanvasArtworkPlayer(
             aspectRatioFrameLayout.resizeMode = if (fit) AspectRatioFrameLayout.RESIZE_MODE_FIT else AspectRatioFrameLayout.RESIZE_MODE_ZOOM
 
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                view.setRenderEffect(
-                    com.mochyy.mochymusic.ui.component.BlurEffectCache.getNative(
-                        blurRadiusPx,
-                        android.graphics.Shader.TileMode.CLAMP
-                    )
-                )
+                applyCanvasBlur(view, blurRadiusPx)
             }
         },
         modifier = modifier.alpha(alpha),
+    )
+}
+
+@androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.S)
+private fun applyCanvasBlur(view: android.view.View, blurRadiusPx: Float) {
+    view.setRenderEffect(
+        com.mochyy.mochymusic.ui.component.BlurEffectCache.getNative(
+            blurRadiusPx,
+            android.graphics.Shader.TileMode.CLAMP
+        )
     )
 }
 

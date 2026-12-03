@@ -31,8 +31,8 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import java.io.IOException
 import java.net.URLEncoder
-import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.io.encoding.Base64
 
 /**
  * Plays the user's own Apple Music subscription inside Mochy.
@@ -262,7 +262,7 @@ class AppleMusicModule : SourceModule {
         }
         return StreamAttempt.Ok(
             stream = SourceStream(
-                url = "data:application/vnd.apple.mpegurl;base64," + Base64.getEncoder().encodeToString(playlist.toByteArray()),
+                url = "data:application/vnd.apple.mpegurl;base64," + Base64.Default.encode(playlist.toByteArray()),
                 format = StreamFormat.Hls,
                 drm = StreamDrm.Widevine(LicenseServer { acquireLicense(it, listOf(key), songId, token) }, listOf(pssh)),
                 sourceLabel = "Apple Music",
@@ -317,7 +317,7 @@ class AppleMusicModule : SourceModule {
     private fun acquireLicense(challenge: ByteArray, keys: List<AppleHls.WidevineKey>, songId: String, token: String): ByteArray {
         val key = keys.firstOrNull { challenge.indexOf(it.keyId) >= 0 } ?: keys.last()
         val body = buildJsonObject {
-            put("challenge", Base64.getEncoder().encodeToString(challenge))
+            put("challenge", Base64.Default.encode(challenge))
             put("key-system", "com.widevine.alpha")
             put("uri", key.uri)
             put("adamId", songId)
@@ -345,7 +345,7 @@ class AppleMusicModule : SourceModule {
             if (status == -1002) host.storage.set("expired", message)
             throw IOException("Apple refused the license: $message")
         }
-        return Base64.getDecoder().decode(license)
+        return Base64.Default.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL).decode(license)
     }
 
     // ---- HTTP ----------------------------------------------------------------------------------
@@ -425,7 +425,7 @@ class AppleMusicModule : SourceModule {
         )
 
         internal fun jwtPayload(token: String): String? = runCatching {
-            String(Base64.getUrlDecoder().decode(token.split(".")[1]), Charsets.UTF_8)
+            String(Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL).decode(token.split(".")[1]), Charsets.UTF_8)
         }.getOrNull()
 
         internal fun jwtExpiryMs(token: String): Long =

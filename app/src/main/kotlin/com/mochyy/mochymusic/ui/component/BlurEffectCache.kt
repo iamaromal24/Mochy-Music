@@ -2,6 +2,7 @@ package com.mochyy.mochymusic.ui.component
 
 import android.graphics.Shader
 import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import java.util.concurrent.ConcurrentHashMap
@@ -23,7 +24,37 @@ import kotlin.math.roundToInt
  */
 object BlurEffectCache {
     private val composeCache = ConcurrentHashMap<Int, RenderEffect>()
-    private val nativeCache = ConcurrentHashMap<Int, android.graphics.RenderEffect>()
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private object NativeBlurEffects {
+        val cache = ConcurrentHashMap<Int, android.graphics.RenderEffect>()
+
+        fun get(radius: Float, tileMode: Shader.TileMode): android.graphics.RenderEffect? {
+            if (radius <= 0.5f) return null
+            val effectiveRadius = if (Build.VERSION.SDK_INT <= 34) {
+                radius.coerceAtMost(54f)
+            } else {
+                radius
+            }
+            val quant = when {
+                effectiveRadius <= 16f -> 0.5f
+                effectiveRadius <= 32f -> 1.0f
+                effectiveRadius <= 64f -> 2.0f
+                else -> 4.0f
+            }
+            val step = (effectiveRadius / quant).roundToInt().coerceAtLeast(1)
+            val key = (step * 100) + (quant * 10).toInt() + tileMode.ordinal
+
+            return cache.getOrPut(key) {
+                val r = step * quant
+                android.graphics.RenderEffect.createBlurEffect(r, r, tileMode)
+            }
+        }
+
+        fun clear() {
+            cache.clear()
+        }
+    }
 
     /**
      * Retrieves or creates a cached Compose RenderEffect.
@@ -87,38 +118,20 @@ object BlurEffectCache {
     /**
      * Retrieves or creates a cached android.graphics.RenderEffect for View/TextureView.
      */
+    @RequiresApi(Build.VERSION_CODES.S)
     fun getNative(
         radius: Float,
         tileMode: Shader.TileMode = Shader.TileMode.CLAMP
     ): android.graphics.RenderEffect? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || radius <= 0.5f) {
-            return null
-        }
-
-        val effectiveRadius = if (Build.VERSION.SDK_INT <= 34) {
-            radius.coerceAtMost(54f)
-        } else {
-            radius
-        }
-
-        val quant = when {
-            effectiveRadius <= 16f -> 0.5f
-            effectiveRadius <= 32f -> 1.0f
-            effectiveRadius <= 64f -> 2.0f
-            else -> 4.0f
-        }
-        val step = (effectiveRadius / quant).roundToInt().coerceAtLeast(1)
-        val key = (step * 100) + (quant * 10).toInt() + tileMode.ordinal
-
-        return nativeCache.getOrPut(key) {
-            val r = step * quant
-            android.graphics.RenderEffect.createBlurEffect(r, r, tileMode)
-        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        return NativeBlurEffects.get(radius, tileMode)
     }
 
     // drops cached native render effects when the ui hides so skia filters aren't pinned in ram
     fun clear() {
         composeCache.clear()
-        nativeCache.clear()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            NativeBlurEffects.clear()
+        }
     }
 }

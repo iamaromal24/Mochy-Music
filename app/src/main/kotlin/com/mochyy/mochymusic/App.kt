@@ -402,20 +402,24 @@ class App : Application(), SingletonImageLoader.Factory {
 
             Timber.d("forgetAccount: Clearing WebView CookieManager & WebStorage")
             withContext(Dispatchers.Main) {
-                android.webkit.CookieManager.getInstance().apply {
-                    removeAllCookies { removed ->
-                        Timber.d("forgetAccount: CookieManager.removeAllCookies callback: removed=$removed")
+                runCatching {
+                    android.webkit.CookieManager.getInstance().apply {
+                        removeAllCookies { removed ->
+                            Timber.d("forgetAccount: CookieManager.removeAllCookies callback: removed=$removed")
+                        }
+                        flush()
                     }
-                    flush()
                 }
-                android.webkit.WebStorage.getInstance().apply {
-                    listOf(
-                        "https://music.youtube.com",
-                        "https://www.youtube.com",
-                        "https://youtube.com",
-                        "https://accounts.google.com",
-                        "https://google.com",
-                    ).forEach { origin -> runCatching { deleteOrigin(origin) } }
+                runCatching {
+                    android.webkit.WebStorage.getInstance().apply {
+                        listOf(
+                            "https://music.youtube.com",
+                            "https://www.youtube.com",
+                            "https://youtube.com",
+                            "https://accounts.google.com",
+                            "https://google.com",
+                        ).forEach { origin -> runCatching { deleteOrigin(origin) } }
+                    }
                 }
             }
             Timber.d("forgetAccount: Logout process complete")

@@ -1085,11 +1085,17 @@ private const val BlurShownPx = 0.5f
  */
 private fun DrawScope.drawBlurred(layer: GraphicsLayer, radius: Float, content: DrawScope.() -> Unit) {
     val res = if (radius >= 12f) 0.5f else 1f
-    layer.renderEffect = BlurEffectCache.get(radius * res, Shader.TileMode.DECAL)
+    layer.renderEffect = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+        decalBlurEffect(radius * res)
+    } else null
     val box = androidx.compose.ui.unit.IntSize((size.width * res).roundToInt().coerceAtLeast(1), (size.height * res).roundToInt().coerceAtLeast(1))
     layer.record(box) { scale(res, res, pivot = Offset.Zero) { content() } }
     scale(1f / res, 1f / res, pivot = Offset.Zero) { drawLayer(layer) }
 }
+
+@androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.S)
+private fun decalBlurEffect(radius: Float): androidx.compose.ui.graphics.RenderEffect? =
+    BlurEffectCache.get(radius, Shader.TileMode.DECAL)
 
 /** one word this frame: its glow in a blurred layer under it ([glowLayer], android 12+), then its letters */
 private fun DrawScope.drawWord(cell: WordCell, scale: Float, head: Float, t: Long, color: Color, dim: Color, glowLayer: GraphicsLayer?) {
@@ -1138,7 +1144,9 @@ private fun DrawScope.drawWord(cell: WordCell, scale: Float, head: Float, t: Lon
     // the glowing letters once more in their glow colour, blurred on the gpu; as text shadows they were blurred again on the cpu every frame they moved
     if (glowing && glowLayer != null) {
         // one radius for the word, so the glow doesn't step through blur sizes as an emphasised word grows
-        glowLayer.renderEffect = BlurEffectCache.get(cell.sizePx * GlowSoftness * GlowRes, Shader.TileMode.DECAL)
+        glowLayer.renderEffect = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            decalBlurEffect(cell.sizePx * GlowSoftness * GlowRes)
+        } else null
         val half = androidx.compose.ui.unit.IntSize((size.width * GlowRes).roundToInt().coerceAtLeast(1), (size.height * GlowRes).roundToInt().coerceAtLeast(1))
         glowLayer.record(half) {
             scale(GlowRes, GlowRes, pivot = Offset.Zero) { drawLetters(cell, scale, litFrom, front, color, dim, LetterPass.Glow) }
